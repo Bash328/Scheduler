@@ -1,0 +1,48 @@
+name: Publish scheduled posts
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 min (GitHub may run it a few minutes late)
+  workflow_dispatch:          # "Run workflow" button for testing
+    inputs:
+      dry_run:
+        description: "Dry run (don't actually post)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-posts
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Publish due posts
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IMAGE_BASE_URL: ${{ vars.IMAGE_BASE_URL }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: python scheduler.py
+
+      - name: Save post status back to posts.csv
+        run: |
+          if ! git diff --quiet posts.csv; then
+            git config user.name "varsitystart-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add posts.csv
+            git commit -m "Update post status [skip ci]"
+            git push
+          fi
