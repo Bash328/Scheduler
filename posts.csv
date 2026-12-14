@@ -1,3 +1,3 @@
 id,publish_at,platforms,image,caption,link,status,result
 test-1,2026-12-14 16:51,fb,,Testing our new post scheduler 👋 varsitystart.co.za,,posted,fb:1469545542901522_122122506483538118
-test-ig-1,2026-12-14 16:55,ig,images/test-ig.jpg,Testing our new post scheduler 👋 varsitystart.co.za,,pending,
+test-ig-1,2026-12-14 16:55,ig,images/test-ig.jpg,Testing our new post scheduler 👋 varsitystart.co.za,,posted,ig:17979206601175567
