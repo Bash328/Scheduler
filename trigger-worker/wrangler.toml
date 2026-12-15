@@ -1,0 +1,10 @@
+name = "varsitystart-post-trigger"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+
+# Every 10 minutes. Cloudflare runs these on time, unlike GitHub's schedule.
+[triggers]
+crons = ["*/10 * * * *"]
+
+# Secret (wrangler secret put GH_TOKEN): a fine-grained GitHub token limited to
+# Bash328/scheduler with Actions: Read and write. Nothing else.
