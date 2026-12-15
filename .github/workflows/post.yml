@@ -2,7 +2,10 @@ name: Publish scheduled posts
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # every 30 min (GitHub may run it a few minutes late)
+    # Every 10 min, off the hour marks. GitHub delays and sometimes drops scheduled
+    # runs at busy times (the start of each hour is the busiest), so this is a backup.
+    # The main trigger is the Cloudflare Worker in trigger-worker/ (see README).
+    - cron: "7,17,27,37,47,57 * * * *"
   workflow_dispatch:          # "Run workflow" button for testing
     inputs:
       dry_run:
@@ -23,6 +26,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Latest main at the moment the job starts, not the commit that was newest when
+          # the run was queued. Otherwise a run that waited in the queue could see a post
+          # as still "pending" after an earlier run already published it, and post it twice.
+          ref: main
+          fetch-depth: 0   # full history so the pull --rebase below always works
 
       - uses: actions/setup-python@v5
         with:
@@ -44,5 +53,9 @@ jobs:
             git config user.email "actions@users.noreply.github.com"
             git add posts.csv
             git commit -m "Update post status [skip ci]"
-            git push
+            # If posts.csv was edited on GitHub while this run was going, put our status
+            # update on top of that edit instead of failing (a failed push would leave
+            # the post marked pending and the next run would post it again).
+            git pull --rebase origin main
+            git push origin HEAD:main
           fi

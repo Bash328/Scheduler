@@ -20,7 +20,7 @@ Posts to the VarsityStart Facebook Page and Instagram on schedule, using GitHub 
 
 3. Commit and push (or edit `posts.csv` directly on github.com).
 
-The workflow runs every 30 min. GitHub's cron can start a few minutes late, so a post set for 18:00 goes out somewhere between 18:00 and about 18:35.
+A small Cloudflare Worker (`trigger-worker/`) starts the workflow every 10 min, so a post set for 18:00 goes out by about 18:12. GitHub's own schedule (also every 10 min) is only a backup: GitHub delays scheduled runs at busy times and sometimes drops them, and on 15 Dec 2026 it ran the workflow only once in more than a day, so the 18:30 post never went out.
 - **Retry a failed post:** set `status` to `retry`. Any platform that already worked is skipped, so you won't get double posts.
 - **Test without posting:** go to Actions → *Publish scheduled posts* → *Run workflow* → tick *Dry run*.
 - Posts more than 12 h overdue are marked `skipped-late` rather than posted (set `MAX_LATE_HOURS` to change this).
@@ -48,10 +48,21 @@ Create a repo (e.g. `varsitystart-social`) and push these files to it.
    It prints `FB_PAGE_ID`, `IG_USER_ID` and `META_PAGE_TOKEN`. A Page token made this way doesn't expire. It stops working if you change your Facebook password or remove the app.
 3. In GitHub, go to repo → *Settings* → *Secrets and variables* → *Actions* → *New repository secret*. Add all three.
 
-### 4. Test
+### 4. Reliable trigger (Cloudflare Worker)
+GitHub's schedule alone is not dependable, so a free Cloudflare Worker presses *Run workflow* every 10 minutes.
+1. GitHub → Settings → Developer settings → Fine-grained tokens → *Generate new token*. Repository access: only `Bash328/scheduler`. Permissions: **Actions: Read and write**. Pick the longest expiry you're comfortable with and note the date.
+2. On your computer, in `trigger-worker/`:
+   ```
+   npx wrangler secret put GH_TOKEN
+   npx wrangler deploy
+   ```
+   (paste the token when asked). In the Actions tab you'll see `workflow_dispatch` runs every 10 minutes.
+3. When the token expires, make a new one and run `npx wrangler secret put GH_TOKEN` again.
+
+### 5. Test
 Put a test row ~5 min in the future, push, then click *Run workflow* (or wait for the next run). Check the Actions log and the `result` column.
 
 ## Limits to know
 - Instagram: single-image feed posts only in this version. JPEG only. Max 100 posts per 24 h per account.
 - Scheduled workflows on GitHub get disabled after 60 days with no repo activity. The bot's own commits after each post count as activity, so this only matters if you stop scheduling posts for two months.
-- Private repo: Actions minutes are capped at 2,000/month on the free plan. A run every 30 min uses roughly 1,440. If that's tight, change the cron to `0 * * * *` (hourly).
+- Private repo: Actions minutes are capped at 2,000/month on the free plan, and runs every 10 min would use them up. This repo is public, where Actions minutes are free. If you make it private, change the Worker cron to `*/30 * * * *` and remove the GitHub cron.
